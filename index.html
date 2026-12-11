@@ -306,7 +306,15 @@ BS Analytics & Sustainability Studies, TISS Mumbai`}
 /* storage: per-person rows in db when the page can reach it, this browser otherwise */
 let db=null, uid=null; const pend={}, busy={};
 const saveNote = t => {const el=document.getElementById("save");if(el)el.textContent=t};
+/* shared saving: a Google Apps Script web app on Karthik's sheet. Empty means this browser only. */
+const SHEET_URL="";
+const spend={};
+const LBL=Object.fromEntries(STAGES), CODE=Object.fromEntries(STAGES.map(([c,l])=>[l,c]));
+function toSheet(k){const x=S[k],c=C.find(y=>y.key===k);if(!x||!c)return;
+  fetch(SHEET_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({k,name:c.name,s:LBL[x.s]||x.s,ad:x.ad||"",to:x.to||"",n:x.n||"",li:x.li,es:x.es,eb:x.eb})})
+  .then(()=>saveNote("Saved to the shared sheet."),()=>saveNote("Couldn't reach the shared sheet, so this change is saved in this browser for now."))}
 function save(k){try{localStorage.setItem("yk-garden",JSON.stringify(S))}catch(e){}
+  if(SHEET_URL){clearTimeout(spend[k]);spend[k]=setTimeout(()=>toSheet(k),800);return}
   if(!db||!uid)return; clearTimeout(pend[k]); pend[k]=setTimeout(()=>push(k),700)}
 async function push(k){if(busy[k]){pend[k]=setTimeout(()=>push(k),400);return} busy[k]=true;
   try{await db.collection("data/users/"+uid).doc(k).set({...S[k],k});saveNote("Your progress saves to your Claude account.")}catch(e){saveNote("Your progress saves in this browser.")} busy[k]=false}
@@ -409,7 +417,13 @@ list.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)retur
 first(); render();
 
 /* load saved progress from her account where the page can reach it */
-(async()=>{try{if(!window.claude?.use){saveNote("Your progress saves in this browser.");return}db=await claude.use("db");const u=await claude.use("user");if(!db||!u){saveNote("Your progress saves in this browser.");return}uid=await u.id();if(!uid){saveNote("Your progress saves in this browser.");return}
+(async()=>{try{if(SHEET_URL){saveNote("Loading progress from the shared sheet...");
+    const r=await fetch(SHEET_URL+"?t="+Date.now());const d=await r.json();
+    for(const [k,v] of Object.entries(d||{})){if(!C.some(c=>c.key===k))continue;
+      S[k]={...st(k),s:CODE[v.s]||v.s||"todo",ad:v.ad||"",to:v.to||"",n:v.n||"",li:v.li===""||v.li==null?null:v.li,es:v.es===""||v.es==null?null:v.es,eb:v.eb===""||v.eb==null?null:v.eb}}
+    try{localStorage.setItem("yk-garden",JSON.stringify(S))}catch(e){}
+    saveNote("Your progress saves to the shared Google Sheet.");render();return}
+  if(!window.claude?.use){saveNote("Your progress saves in this browser.");return}db=await claude.use("db");const u=await claude.use("user");if(!db||!u){saveNote("Your progress saves in this browser.");return}uid=await u.id();if(!uid){saveNote("Your progress saves in this browser.");return}
   const tm=setTimeout(()=>saveNote("Your progress saves in this browser."),10000);
   const snap=await db.collection("data/users/"+uid).get();clearTimeout(tm);
   let any=false;(snap.docs||[]).forEach(d=>{if(!d.exists)return;const v=d.data(),k=v.k||d.id;if(!k||!C.some(c=>c.key===k))return;S[k]={...st(k),...v};any=true});
