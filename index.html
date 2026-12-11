@@ -307,7 +307,7 @@ BS Analytics & Sustainability Studies, TISS Mumbai`}
 let db=null, uid=null; const pend={}, busy={};
 const saveNote = t => {const el=document.getElementById("save");if(el)el.textContent=t};
 /* shared saving: a Google Apps Script web app on Karthik's sheet. Empty means this browser only. */
-const SHEET_URL="";
+const SHEET_URL="https://script.google.com/macros/s/AKfycbww4X8t-zErUJvnYHGIvBWE1Xqg7oPUoHMwgk8fL7T-jLE7DCrsBCmpf4VMtl9EWXXE/exec";
 const spend={};
 const LBL=Object.fromEntries(STAGES), CODE=Object.fromEntries(STAGES.map(([c,l])=>[l,c]));
 function toSheet(k){const x=S[k],c=C.find(y=>y.key===k);if(!x||!c)return;
@@ -419,10 +419,11 @@ first(); render();
 /* load saved progress from her account where the page can reach it */
 (async()=>{try{if(SHEET_URL){saveNote("Loading progress from the shared sheet...");
     const r=await fetch(SHEET_URL+"?t="+Date.now());const d=await r.json();
+    for(const k of Object.keys(S)){const x=S[k];if(!(d&&d[k])&&(x.s!=="todo"||x.n||x.to||x.ad||x.li!=null||x.es!=null||x.eb!=null))toSheet(k)}
     for(const [k,v] of Object.entries(d||{})){if(!C.some(c=>c.key===k))continue;
       S[k]={...st(k),s:CODE[v.s]||v.s||"todo",ad:v.ad||"",to:v.to||"",n:v.n||"",li:v.li===""||v.li==null?null:v.li,es:v.es===""||v.es==null?null:v.es,eb:v.eb===""||v.eb==null?null:v.eb}}
     try{localStorage.setItem("yk-garden",JSON.stringify(S))}catch(e){}
-    saveNote("Your progress saves to the shared Google Sheet.");render();return}
+    saveNote("Changes save automatically for everyone who opens this page.");render();return}
   if(!window.claude?.use){saveNote("Your progress saves in this browser.");return}db=await claude.use("db");const u=await claude.use("user");if(!db||!u){saveNote("Your progress saves in this browser.");return}uid=await u.id();if(!uid){saveNote("Your progress saves in this browser.");return}
   const tm=setTimeout(()=>saveNote("Your progress saves in this browser."),10000);
   const snap=await db.collection("data/users/"+uid).get();clearTimeout(tm);
